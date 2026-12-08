@@ -21,6 +21,8 @@ export { TrigQuadReader } from './trig/quad-reader.js';
 export { TurtleLexer, TurtleParser, TurtleTokens } from './turtle/parser.js';
 export { TurtleReader } from './turtle/reader.js';
 export { TurtleQuadReader } from './turtle/quad-reader.js';
+export { TurtleObjectListReader } from './turtle/object-list-reader.js';
+export { type ObjectListReadResult } from './turtle/object-list-read-result.js';
 export { type StatementLayout } from './blank-node-key-generator.js';
 export { QuadReaderError } from './quad-reader-error.js';
 export { StatementQuadReader } from './statement-quad-reader.js';
