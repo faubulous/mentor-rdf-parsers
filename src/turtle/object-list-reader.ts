@@ -29,16 +29,16 @@ export class TurtleObjectListReader {
      * the text does not parse or is no object list.
      */
     read(text: string, prefixes: Record<string, string> = {}): ObjectListReadResult | undefined {
-        const quads = this._readStatements(_documentOf(text, prefixes));
+        const quads = this._readStatements(this._documentOf(text, prefixes));
 
         if (!quads) {
             return undefined;
         }
 
-        const objects = quads.filter(_isListStatement).map(quad => quad.object);
-        const nested = quads.filter(quad => !_isListStatement(quad));
+        const objects = quads.filter(quad => this._isListStatement(quad)).map(quad => quad.object);
+        const nested = quads.filter(quad => !this._isListStatement(quad));
 
-        if (objects.length === 0 || !_holdsOnlyItsNodes(objects, nested)) {
+        if (objects.length === 0 || !this._holdsOnlyItsNodes(objects, nested)) {
             return undefined;
         }
 
@@ -65,57 +65,57 @@ export class TurtleObjectListReader {
             return undefined;
         }
     }
-}
 
-/**
- * The document a text is read in: the declarations of the prefixes, and the text as the object
- * list of a statement about a subject of the reader. The text ends on a line of its own, so a
- * comment at its end does not hide the end of the statement.
- * @param text The text.
- * @param prefixes The namespace IRIs, by prefix.
- * @returns The document.
- */
-function _documentOf(text: string, prefixes: Record<string, string>): string {
-    const declarations = Object.entries(prefixes).map(([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .\n`).join('');
+    /**
+     * The document a text is read in: the declarations of the prefixes, and the text as the object
+     * list of a statement about a subject of the reader. The text ends on a line of its own, so a
+     * comment at its end does not hide the end of the statement.
+     * @param text The text.
+     * @param prefixes The namespace IRIs, by prefix.
+     * @returns The document.
+     */
+    private _documentOf(text: string, prefixes: Record<string, string>): string {
+        const declarations = Object.entries(prefixes).map(([prefix, namespace]) => `@prefix ${prefix}: <${namespace}> .\n`).join('');
 
-    return `${declarations}<${LIST_SUBJECT}> <${LIST_PREDICATE}> ${text}\n.`;
-}
-
-/**
- * Indicate whether a quad states an object of the list.
- * @param quad The quad.
- * @returns `true` for a quad about the subject of the reader with its predicate.
- */
-function _isListStatement(quad: Quad): boolean {
-    return quad.subject.termType === 'NamedNode' && quad.subject.value === LIST_SUBJECT && quad.predicate.value === LIST_PREDICATE;
-}
-
-/**
- * Indicate whether the statements beside the objects are all about the blank nodes the objects
- * hold, directly or through other such blank nodes.
- * @param objects The objects.
- * @param nested The other statements.
- * @returns `true` where no statement is about anything else.
- */
-function _holdsOnlyItsNodes(objects: readonly Quad_Object[], nested: readonly Quad[]): boolean {
-    const held = new Set<string>();
-    const pending: Term[] = [...objects];
-
-    while (pending.length > 0) {
-        const term = pending.pop()!;
-
-        if (term.termType !== 'BlankNode' || held.has(term.value)) {
-            continue;
-        }
-
-        held.add(term.value);
-
-        for (const quad of nested) {
-            if (quad.subject.termType === 'BlankNode' && quad.subject.value === term.value) {
-                pending.push(quad.object);
-            }
-        }
+        return `${declarations}<${LIST_SUBJECT}> <${LIST_PREDICATE}> ${text}\n.`;
     }
 
-    return nested.every(quad => quad.subject.termType === 'BlankNode' && held.has(quad.subject.value));
+    /**
+     * Indicate whether a quad states an object of the list.
+     * @param quad The quad.
+     * @returns `true` for a quad about the subject of the reader with its predicate.
+     */
+    private _isListStatement(quad: Quad): boolean {
+        return quad.subject.termType === 'NamedNode' && quad.subject.value === LIST_SUBJECT && quad.predicate.value === LIST_PREDICATE;
+    }
+
+    /**
+     * Indicate whether the statements beside the objects are all about the blank nodes the objects
+     * hold, directly or through other such blank nodes.
+     * @param objects The objects.
+     * @param nested The other statements.
+     * @returns `true` where no statement is about anything else.
+     */
+    private _holdsOnlyItsNodes(objects: readonly Quad_Object[], nested: readonly Quad[]): boolean {
+        const held = new Set<string>();
+        const pending: Term[] = [...objects];
+
+        while (pending.length > 0) {
+            const term = pending.pop()!;
+
+            if (term.termType !== 'BlankNode' || held.has(term.value)) {
+                continue;
+            }
+
+            held.add(term.value);
+
+            for (const quad of nested) {
+                if (quad.subject.termType === 'BlankNode' && quad.subject.value === term.value) {
+                    pending.push(quad.object);
+                }
+            }
+        }
+
+        return nested.every(quad => quad.subject.termType === 'BlankNode' && held.has(quad.subject.value));
+    }
 }
