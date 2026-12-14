@@ -10,7 +10,7 @@ type PatternInput = RegExp | string;
  * @param metadata The metadata to attach to the token
  * @returns The token type with metadata attached
  */
-function createTokenWithMetadata(config: ITokenConfig, metadata?: TokenMetadata): TokenType {
+export function createTokenWithMetadata(config: ITokenConfig, metadata?: TokenMetadata): TokenType {
     const token = createToken(config);
 
     if (metadata) {
@@ -132,6 +132,17 @@ const _PN_CHARS = choice(
     /[\u0300-\u036f]/,
     /[\u203f-\u2040]/
 );
+
+/**
+ * The characters a local name may start with, `PN_CHARS_U` of the Turtle grammar, for the
+ * names of other languages that are written like local names.
+ */
+export const PN_CHARS_U_PATTERN: RegExp = _PN_CHARS_U;
+
+/**
+ * The characters a local name may continue with, `PN_CHARS` of the Turtle grammar.
+ */
+export const PN_CHARS_PATTERN: RegExp = _PN_CHARS;
 
 const _PN_LOCAL_ESC = /\\[_~.\-!\$&'()*+,=\/?#@%;]/;
 
