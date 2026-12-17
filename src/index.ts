@@ -2,6 +2,7 @@ export { IRecognitionException, TokenType } from 'chevrotain';
 export { RdfToken } from './tokens.js';
 export { TokenMetadata, TOKEN_METADATA, getTokenMetadata, hasTokenFlag } from './token-metadata.js';
 export { QuadContext, toQuadContext } from './quad-context.js';
+export { unescapeRdfString } from './reader-helpers.js';
 export { RdfSyntax, IParser, ILexer } from './syntax.js';
 export { N3Lexer, N3Parser, N3Tokens } from './n3/parser.js';
 export { N3Reader } from './n3/reader.js';

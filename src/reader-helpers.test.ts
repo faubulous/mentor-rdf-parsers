@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createLazyBaseVisitor, getLanguageTag } from './reader-helpers.js';
+import { createLazyBaseVisitor, getLanguageTag, unescapeRdfString } from './reader-helpers.js';
 import { TurtleLexer, TurtleParser } from './turtle/parser.js';
 import { TurtleReader } from './turtle/reader.js';
 
@@ -70,6 +70,45 @@ describe('createLazyBaseVisitor', () => {
     });
 });
 
+describe('unescapeRdfString', () => {
+    it.each([
+        ['a\\tb', 'a\tb'],
+        ['a\\nb', 'a\nb'],
+        ['a\\rb', 'a\rb'],
+        ['a\\bb', 'a\bb'],
+        ['a\\fb', 'a\fb'],
+        ['say \\"hi\\"', 'say "hi"'],
+        ["it\\'s", "it's"],
+        ['back\\\\slash', 'back\\slash'],
+        ['\\u0031', '1'],
+        ['\\u00e9t\\u00E9', 'été'],
+        ['\\U0001F600', '😀'],
+        ['\\U0010FFFF', '\u{10FFFF}'],
+        ['\\\\u0031', '\\u0031'],
+        ['no escapes', 'no escapes'],
+        ['', '']
+    ])('decodes %j to %j', (raw, expected) => {
+        expect(unescapeRdfString(raw)).toBe(expected);
+    });
+
+    it.each([
+        '\\UFFFFFFFF',
+        '\\U00110000'
+    ])('keeps %j, which names no code point, as it is', raw => {
+        expect(unescapeRdfString(raw)).toBe(raw);
+    });
+
+    it('keeps a backslash before a character that starts no escape', () => {
+        expect(unescapeRdfString('a\\qb')).toBe('a\\qb');
+    });
+
+    it('is exported from the package', async () => {
+        const parsers = await import('./index.js');
+
+        expect(parsers.unescapeRdfString).toBe(unescapeRdfString);
+    });
+});
+
 describe('getLanguageTag', () => {
     it('reads a language tag without its leading @', () => {
         expect(getLanguageTag('@en-GB')).toBe('en-GB');
@@ -88,5 +127,12 @@ describe('literals read from Turtle', () => {
 
         expect([first.language, first.direction]).toEqual(['en-gb', '']);
         expect([second.language, second.direction]).toEqual(['ar', 'rtl']);
+    });
+
+    it('keep a numeric escape that names no code point instead of failing', () => {
+        const tokens = new TurtleLexer().tokenize('<http://example.org/s> <http://example.org/p> "a\\UFFFFFFFFb" .').tokens;
+        const quads = new TurtleReader().visit(new TurtleParser().parse(tokens));
+
+        expect(quads[0].object.value).toBe('a\\UFFFFFFFFb');
     });
 });
