@@ -472,6 +472,51 @@ describe('SparqlReader', () => {
             expect(new Set(patternSubjects).size).toBe(1);
         });
 
+        describe('signed numbers after an operand', () => {
+            const xsdDecimal = RdfDataFactory.namedNode('http://www.w3.org/2001/XMLSchema#decimal');
+
+            /**
+             * Read the expression bound to ?b and return the type and arguments of its node.
+             */
+            const readOperation = (expression: string) => {
+                const { quads } = read(`SELECT (${expression} AS ?b) WHERE {}`);
+                const typed = new Set([sparql.Addition, sparql.Subtraction].map(type => type.value));
+                const node = quads.find(q => q.predicate.equals(rdfType) && typed.has(q.object.value))!;
+                const argument = (predicate: Term) => quads.find(q => q.subject.equals(node.subject) && q.predicate.equals(predicate))!.object;
+
+                return { type: node.object, arg1: argument(sparql.arg1), arg2: argument(sparql.arg2), quads };
+            };
+
+            it.each([
+                ['?a-1', sparql.Subtraction, '1', xsdInteger],
+                ['?a -1', sparql.Subtraction, '1', xsdInteger],
+                ['?a - 1', sparql.Subtraction, '1', xsdInteger],
+                ['?a+2.5', sparql.Addition, '2.5', xsdDecimal],
+                ['?a + 2.5', sparql.Addition, '2.5', xsdDecimal]
+            ])('%s is an operation on the unsigned number', (expression, type, value, datatype) => {
+                const operation = readOperation(expression);
+
+                expect(operation.type.equals(type)).toBe(true);
+                expect(operation.arg1.termType).toBe('BlankNode');
+                expect(operation.arg2.equals(RdfDataFactory.literal(value, datatype))).toBe(true);
+            });
+
+            it('?a -3*?c subtracts the product, which binds tighter', () => {
+                const operation = readOperation('?a -3*?c');
+                const product = operation.quads.filter(q => q.subject.equals(operation.arg2));
+
+                expect(operation.type.equals(sparql.Subtraction)).toBe(true);
+                expect(product.some(q => q.predicate.equals(rdfType) && q.object.equals(sparql.Multiplication))).toBe(true);
+                expect(product.some(q => q.predicate.equals(sparql.arg1) && q.object.equals(RdfDataFactory.literal('3', xsdInteger)))).toBe(true);
+            });
+
+            it('a negative number in VALUES keeps its sign', () => {
+                const { quads } = read('SELECT ?x WHERE { VALUES ?x { -3 } }');
+
+                expect(quads.some(q => q.object.equals(RdfDataFactory.literal('-3', xsdInteger)))).toBe(true);
+            });
+        });
+
         it('labeled blank nodes are shared and labeled', () => {
             const { quads } = read('SELECT ?p WHERE { _:a ?p _:a }');
 

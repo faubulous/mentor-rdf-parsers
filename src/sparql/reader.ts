@@ -1547,18 +1547,21 @@ export class SparqlReader extends BaseVisitor {
                 result = this.binaryNode(sparql.Subtraction, result, this.visit(items[i + 1].node));
                 i += 2;
             } else if (item.key === 'numericLiteralPositive' || item.key === 'numericLiteralNegative') {
-                // Signed numeric literal shorthand: '?x +3' means ?x + (+3),
-                // optionally followed by '*'/'/' binding tighter: ?x +3*?y.
-                let rhs = this.visit(item.node);
+                // A signed number after an operand produces an addition or subtraction of the
+                // unsigned number (SPARQL grammar note 3): '?x -3' is ?x - 3, optionally followed
+                // by '*'/'/' binding tighter: '?x -3*?y' is ?x - (3 * ?y).
+                const signed: Literal = this.visit(item.node);
+                const type = item.key === 'numericLiteralNegative' ? sparql.Subtraction : sparql.Addition;
+                let rhs: Term = RdfDataFactory.literal(signed.value.slice(1), signed.datatype);
                 i += 1;
 
                 if (i + 1 < items.length && (items[i].key === 'STAR' || items[i].key === 'SLASH')) {
-                    const type = items[i].key === 'STAR' ? sparql.Multiplication : sparql.Division;
-                    rhs = this.binaryNode(type, rhs, this.visit(items[i + 1].node));
+                    const factorType = items[i].key === 'STAR' ? sparql.Multiplication : sparql.Division;
+                    rhs = this.binaryNode(factorType, rhs, this.visit(items[i + 1].node));
                     i += 2;
                 }
 
-                result = this.binaryNode(sparql.Addition, result, rhs);
+                result = this.binaryNode(type, result, rhs);
             } else {
                 // Tolerate unexpected shapes from error-recovered syntax trees.
                 i += 1;
