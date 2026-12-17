@@ -217,6 +217,45 @@ describe("SparqlDocument", () => {
         expect(() => parse('file://./tests/inline_data_full.rq')).not.toThrowError();
     });
 
+    describe('signed numeric literals', () => {
+        const tokenNames = (text: string) => parse('', text).lexResult.tokens
+            .map(token => token.tokenType.name)
+            .filter(name => /SIGN|INTEGER|DECIMAL|DOUBLE/.test(name));
+
+        it.each([
+            ['one-variable VALUES', 'SELECT ?x WHERE { VALUES ?x { 1 2.5 -3 4e0 -2.5 -4e0 +5 +1.5 +6e1 } }'],
+            ['VALUES tuples', 'SELECT ?x ?y WHERE { VALUES (?x ?y) { (-1 +2.5) (-3e2 +4) (-.5 +.5e1) } }'],
+            ['the query of issue #22', 'SELECT ?v WHERE { VALUES ?x { 1 2.5 -3 4e0 } BIND (ABS(ROUND(?x * 2 - 1) / 2) AS ?v) } ORDER BY ?v'],
+            ['a triple object', 'SELECT * WHERE { ?s ?p -5 , +5 , -1.5e3 }'],
+            ['a FILTER comparison', 'SELECT * WHERE { ?s ?p ?o FILTER(?o > -5 && ?o < +5) }']
+        ])('+ in %s', (_, text) => {
+            expect(() => parse('', text)).not.toThrowError();
+        });
+
+        it.each([
+            ['?a-1', 'INTEGER_NEGATIVE'],
+            ['?a -1', 'INTEGER_NEGATIVE'],
+            ['?a - 1', 'MINUS_SIGN,INTEGER'],
+            ['1-1', 'INTEGER,INTEGER_NEGATIVE'],
+            ['?a+1', 'INTEGER_POSITIVE'],
+            ['?a + 1', 'PLUS_SIGN,INTEGER'],
+            ['?a*-1', 'INTEGER_NEGATIVE'],
+            ['?a-1.5e2*?b', 'DOUBLE_NEGATIVE'],
+            ['?a-?b', 'MINUS_SIGN'],
+            ['-?a', 'MINUS_SIGN'],
+            ['- 1', 'MINUS_SIGN,INTEGER']
+        ])('+ expression %s', (expression, tokens) => {
+            const text = `SELECT (${expression} AS ?b) WHERE {}`;
+
+            expect(() => parse('', text)).not.toThrowError();
+            expect(tokenNames(text).join(',')).toBe(tokens);
+        });
+
+        it('+ one or more path keeps its plus sign', () => {
+            expect(tokenNames('SELECT * WHERE { ?s <http://example.org/p>+ ?o }')).toEqual(['PLUS_SIGN']);
+        });
+    });
+
     // ==========================================
     // Sub-select
     // ==========================================

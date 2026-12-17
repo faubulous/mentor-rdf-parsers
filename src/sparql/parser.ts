@@ -63,8 +63,6 @@ export const SparqlTokens: TokenType[] = [
     RdfToken.STAR,
     RdfToken.SLASH,
     RdfToken.PIPE,
-    RdfToken.PLUS_SIGN,
-    RdfToken.MINUS_SIGN,
     RdfToken.BANG,
     RdfToken.EQ,
     RdfToken.LT,
@@ -223,6 +221,12 @@ export const SparqlTokens: TokenType[] = [
     RdfToken.DOUBLE_NEGATIVE,
     RdfToken.DECIMAL_NEGATIVE,
     RdfToken.INTEGER_NEGATIVE,
+
+    // Signs after the signed numbers, so that '-3' is one token, as the longest match
+    // tokenization of SPARQL requires; '?x -3' is read by AdditiveExpression.
+    RdfToken.PLUS_SIGN,
+    RdfToken.MINUS_SIGN,
+
     RdfToken.DOUBLE,
     RdfToken.DECIMAL,
     RdfToken.INTEGER,
