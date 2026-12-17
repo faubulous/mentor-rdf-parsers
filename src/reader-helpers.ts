@@ -124,12 +124,26 @@ export function unescapeIriReference(value: string): string {
 }
 
 /**
- * Interpret escape sequences in an RDF string value.
+ * The highest Unicode code point.
+ */
+const MAX_CODE_POINT = 0x10FFFF;
+
+/**
+ * Decode the escape sequences of the text of an RDF string literal: the string escapes (`\t`,
+ * `\n`, `\"`, ...) and the numeric escapes (`\uXXXX`, `\UXXXXXXXX`). An escape that names no
+ * Unicode code point, such as `\UFFFFFFFF`, or that is not an RDF escape is kept as it is.
+ * @param raw The text between the quotes of a string literal.
+ * @returns The lexical form with its escapes decoded.
  */
 export function unescapeRdfString(raw: string): string {
     return raw.replace(/\\u([0-9A-Fa-f]{4})|\\U([0-9A-Fa-f]{8})|\\(.)/g, (match, u4, u8, ch) => {
-        if (u4) return String.fromCodePoint(parseInt(u4, 16));
-        if (u8) return String.fromCodePoint(parseInt(u8, 16));
+        const hexDigits: string | undefined = u4 ?? u8;
+
+        if (hexDigits) {
+            const codePoint = parseInt(hexDigits, 16);
+
+            return codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : match;
+        }
 
         switch (ch) {
             case 't': return '\t';
